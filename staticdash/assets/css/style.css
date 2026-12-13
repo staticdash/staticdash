@@ -13,25 +13,35 @@ body {
   position: fixed;
   left: 0;
   top: 0;
-  width: 240px;
-  height: 100vh;
+  width: var(--sidebar-width);
+  bottom: 0;
   background-color: #2c3e50;
-  padding: 20px 20px 60px 20px;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
+  overflow: hidden;
+}
+
+#sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #888 #2c3e50;
 }
 
-#sidebar::-webkit-scrollbar {
+#sidebar-scroll::-webkit-scrollbar {
   width: 6px;
 }
 
-#sidebar::-webkit-scrollbar-track {
+#sidebar-scroll::-webkit-scrollbar-track {
   background: #2c3e50;
 }
 
-#sidebar::-webkit-scrollbar-thumb {
+#sidebar-scroll::-webkit-scrollbar-thumb {
   background-color: #888;
   border-radius: 3px;
 }
@@ -65,10 +75,8 @@ body {
 }
 
 #sidebar-footer {
-  position: fixed;
-  bottom: 20px;
-  left: 20px;
-  width: 200px;
+  flex: 0 0 auto;
+  padding: 12px 16px 20px;
   font-size: 12px;
   color: #7f8c8d;
   text-align: center;
@@ -92,7 +100,7 @@ body {
   padding: 20px;
   box-sizing: border-box;
   min-height: 100vh;
-  margin-left: 240px;
+  margin-left: var(--sidebar-width);
   overflow-x: auto;
   min-width: 0; /* Allow shrinking below 900px */
 }
@@ -115,7 +123,7 @@ body {
 
 @media (max-width: 940px) {
   #content {
-    /* Keep margin-left: 240px; so content never jumps under sidebar */
+    --content-padding-x: 10px;
     min-width: 0;
     padding: 10px;
   }
@@ -127,14 +135,22 @@ body {
   }
 }
 
-@media (max-width: 800px) {
-  #content {
-    overflow-x: auto;
+@media (max-width: 640px) {
+  body {
+    --sidebar-width: clamp(116px, 34vw, 180px);
   }
-  .content-inner {
-    width: 900px;
-    min-width: 900px;
-    max-width: 900px;
+  #sidebar-scroll {
+    padding: 12px 8px;
+  }
+  #sidebar-footer {
+    padding: 8px 6px 12px;
+  }
+  #sidebar .nav-link, .sidebar-title {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+  .sidebar-group .sidebar-children {
+    margin-left: 10px;
   }
 }
 
@@ -335,33 +351,39 @@ table, .syntax-block, pre {
   overflow-x: auto;
 }
 
-/* Sidebar Styles */
-.sidebar-group { margin-bottom: 0; }
-.sidebar-parent { cursor: pointer; font-weight: bold; display: flex; align-items: center; }
-.sidebar-arrow {
-  display: inline-block;
-  margin-right: 6px;
+/* Native details expand immediately and remain usable with JavaScript disabled. */
+.sidebar-parent {
+  display: flex;
+  align-items: stretch;
+  margin: 10px 0;
+  padding-left: 8px;
+  border-radius: 10px;
+  color: #bdc3c7;
+  cursor: pointer;
+  list-style: none;
 }
-
-/* By default, no transition */
+.sidebar-parent::-webkit-details-marker {
+  display: none;
+}
+.sidebar-parent .nav-link {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-left: 6px;
+  color: inherit;
+}
+.sidebar-parent:hover, .sidebar-parent .nav-link:hover {
+  background-color: #34495e;
+  color: #fff;
+}
+.sidebar-parent.active, .sidebar-parent.active .nav-link:hover {
+  background: #16a085;
+  color: #fff;
+  border-radius: 4px;
+}
 .sidebar-children {
+  display: flow-root;
   margin-left: 18px;
-  max-height: 0;
-  overflow: hidden;
-}
-
-/* When open, show content */
-.sidebar-group.open > .sidebar-children {
-  max-height: none;
-}
-
-/* Enable transition only after page load */
-body.sidebar-animate .sidebar-children {
-  transition: max-height 0.25s cubic-bezier(.4,0,.2,1);
-}
-
-body.sidebar-animate .sidebar-arrow {
-  transition: transform 0.2s;
 }
 
 .sidebar-title {
@@ -391,6 +413,8 @@ body.sidebar-animate .sidebar-arrow {
 
 /* Pure-CSS triangle for sidebar arrow */
 .sidebar-arrow {
+  flex: none;
+  align-self: center;
   width: 0;
   height: 0;
   border-top: 6px solid transparent;
@@ -399,8 +423,11 @@ body.sidebar-animate .sidebar-arrow {
   margin-right: 6px;
 }
 
-/* Rotate when group is open (you already have this rule; keep it) */
-body.sidebar-animate .sidebar-group.open .sidebar-arrow {
+@media (prefers-reduced-motion: reduce) {
+  .nav-link, .sidebar-title { transition: none; }
+}
+
+.sidebar-group[open] > .sidebar-parent > .sidebar-arrow {
   transform: rotate(90deg);
   transform-origin: 30% 50%;
 }
