@@ -6,7 +6,7 @@ from typing import Optional, Tuple, List, Any
 import pandas as pd
 import plotly.graph_objects as go
 from dominate import document
-from dominate.tags import div, h1, h2, h3, h4, p, a, script, link, span, ul, li
+from dominate.tags import div, h1, h2, h3, h4, p, a, script, link, span, ul, li, details, summary, nav
 from dominate.util import raw as raw_util
 import html
 import io
@@ -25,76 +25,61 @@ VALID_ALIGNMENTS = {"left", "center", "right"}
 DEFAULT_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 
 
-def render_markdown_text(text):
-    """
-    Render markdown text to HTML, preserving math expressions.
-    
-    Math expressions in $...$ (inline) or $$...$$ (display) format are
-    protected during markdown processing and passed through for MathJax.
-    """
-    math_blocks = []
-    
+def _protect_math(text, token_pattern):
+    """Mask display math before inline math and return a function to restore it."""
+    blocks = []
+
     def replace_math(match):
-        math_blocks.append(match.group(0))
-        # Use a placeholder that won't be affected by markdown processing
-        return f"STATICDASHMATH{len(math_blocks)-1}ENDMATH"
-    
-    # Protect math expressions from markdown processing
-    text = re.sub(r'\$\$([^$]+)\$\$', replace_math, text, flags=re.DOTALL)
-    text = re.sub(r'\$([^$]+)\$', replace_math, text, flags=re.DOTALL)
-    
-    # Process markdown with extended features
-    md = markdown.Markdown(extensions=[
-        'extra',           # Tables, fenced code blocks, etc.
-        'nl2br',           # Convert newlines to <br>
-        'sane_lists',      # Better list handling
-        'pymdownx.tilde',  # Strikethrough with ~~text~~
-        'pymdownx.superfences',  # Better code blocks with custom fence support
-    ], extension_configs={
-        'pymdownx.superfences': {
-            'custom_fences': [
-                {
-                    'name': 'mermaid',
-                    'class': 'mermaid',
-                    'format': lambda source, language, css_class, options, md, **kwargs: 
-                        f'<div class="mermaid">\n{source}\n</div>'
-                }
-            ]
-        }
-    })
-    html_content = md.convert(text)
-    
-    # Restore math expressions
-    for i, block in enumerate(math_blocks):
-        html_content = html_content.replace(f"STATICDASHMATH{i}ENDMATH", block)
-    
-    return html_content
+        token = token_pattern.format(len(blocks))
+        blocks.append((token, match.group(0)))
+        return token
+
+    for pattern in (r"\$\$([^$]+)\$\$", r"\$([^$]+)\$"):
+        text = re.sub(pattern, replace_math, text, flags=re.DOTALL)
+
+    def restore(value):
+        for token, block in blocks:
+            value = value.replace(token, block)
+        return value
+
+    return text, restore
+
+
+def _format_mermaid(source, language, css_class, options, md, **kwargs):
+    return f'<div class="mermaid">\n{source}\n</div>'
+
+
+def render_markdown_text(text):
+    """Render Markdown while preserving math expressions for MathJax."""
+    text, restore = _protect_math(text, "STATICDASHMATH{}ENDMATH")
+    renderer = markdown.Markdown(
+        extensions=[
+            "extra",
+            "nl2br",
+            "sane_lists",
+            "pymdownx.tilde",
+            "pymdownx.superfences",
+        ],
+        extension_configs={
+            "pymdownx.superfences": {
+                "custom_fences": [
+                    {
+                        "name": "mermaid",
+                        "class": "mermaid",
+                        "format": _format_mermaid,
+                    }
+                ]
+            }
+        },
+    )
+    return restore(renderer.convert(text))
 
 
 def split_paragraphs_preserving_math(text):
-    """
-    Split text into paragraphs on double newlines, preserving math expressions.
-    Assumes math is in $...$ (inline) or $$...$$ (display) format.
-    """
-    math_blocks = []
-    
-    def replace_math(match):
-        math_blocks.append(match.group(0))
-        return f"__MATH_BLOCK_{len(math_blocks)-1}__"
-    
-    # Handle display math first ($$...$$), then inline ($...$)
-    text = re.sub(r'\$\$([^$]+)\$\$', replace_math, text, flags=re.DOTALL)
-    text = re.sub(r'\$([^$]+)\$', replace_math, text, flags=re.DOTALL)
-    
-    # Split on double newlines and restore math
-    paragraphs = []
-    for para in text.split('\n\n'):
-        for i, block in enumerate(math_blocks):
-            para = para.replace(f"__MATH_BLOCK_{i}__", block)
-        if para.strip():
-            paragraphs.append(para.strip())
-    
-    return paragraphs
+    """Split at blank lines without splitting an inline or display expression."""
+    text, restore = _protect_math(text, "__MATH_BLOCK_{}__")
+    paragraphs = (restore(part).strip() for part in text.split("\n\n"))
+    return [part for part in paragraphs if part]
 
 
 def get_alignment_style(align: str) -> str:
@@ -281,6 +266,22 @@ class AbstractPage:
     def add_syntax(self, code, language="python", width=None):
         self.elements.append(("syntax", (code, language), width))
 
+    def _render_elements(
+        self, index, downloads_dir, relative_prefix, width, marking, distribution
+    ):
+        """Yield elements with the same width wrapper in both page layouts."""
+        for kind, content, el_width in self.elements:
+            element = self._render_element(
+                kind, content, index, downloads_dir, relative_prefix,
+                width, marking, distribution,
+            )
+            if el_width is not None:
+                element = div(
+                    div(element, style=f"width: {el_width * 100}%;"),
+                    style="display: flex; justify-content: center; margin: 0 auto;",
+                )
+            yield element
+
     def _render_element(self, kind, content, index=None, downloads_dir=None, 
                        relative_prefix="", inherited_width=None, 
                        inherited_marking=None, inherited_distribution=None):
@@ -392,18 +393,10 @@ class Page(AbstractPage):
 
         elements = self._render_marking_bars(effective_marking, effective_distribution)
 
-        # Render all page elements
-        for kind, content, el_width in self.elements:
-            elem = self._render_element(
-                kind, content, index, downloads_dir, relative_prefix,
-                effective_width, effective_marking, effective_distribution
-            )
-            
-            if el_width is not None:
-                elem = div(elem, style=f"width: {el_width * 100}%;")
-                elem = div(elem, style="display: flex; justify-content: center; margin: 0 auto;")
-            
-            elements.append(elem)
+        elements.extend(self._render_elements(
+            index, downloads_dir, relative_prefix,
+            effective_width, effective_marking, effective_distribution,
+        ))
 
         wrapper_style = (
             f"max-width: {effective_width}px; margin: 0 auto; width: 100%; "
@@ -425,19 +418,27 @@ class MiniPage(AbstractPage):
             style=f"max-width: {effective_width}px; margin: 0 auto; width: 100%;"
         )
         
-        for kind, content, el_width in self.elements:
-            elem = self._render_element(
-                kind, content, index, downloads_dir, relative_prefix,
-                effective_width, inherited_marking, inherited_distribution
-            )
-            
-            if el_width is not None:
-                elem = div(elem, style=f"width: {el_width * 100}%;")
-                elem = div(elem, style="display: flex; justify-content: center; margin: 0 auto;")
-            
-            row_div += div(elem, cls="minipage-cell")
-        
+        for element in self._render_elements(
+            index, downloads_dir, relative_prefix,
+            effective_width, inherited_marking, inherited_distribution,
+        ):
+            row_div += div(element, cls="minipage-cell")
+
         return row_div
+
+
+def _copy_publish_assets(output_dir):
+    """Copy the packaged visual assets without removing user-added files."""
+    source = os.path.join(os.path.dirname(__file__), "assets")
+    destination = os.path.join(output_dir, "assets")
+    shutil.copytree(source, destination, dirs_exist_ok=True)
+
+
+def _iter_publish_pages(pages, first_page_is_index=True):
+    """Yield each page with its output path mode, in depth-first order."""
+    for i, page in enumerate(pages):
+        yield page, "" if i == 0 and first_page_is_index else "../"
+        yield from _iter_publish_pages(getattr(page, "children", []), False)
 
 
 class Dashboard:
@@ -487,21 +488,25 @@ class Dashboard:
             has_children = bool(getattr(page, "children", []))
             group_open = self._has_active_child(page, current_slug)
 
-            link_classes = "nav-link"
-            if has_children:
-                link_classes += " sidebar-parent"
+            link_attrs = {"href": page_href}
             if is_active:
-                link_classes += " active"
+                link_attrs["aria_current"] = "page"
 
             if has_children:
-                group_cls = "sidebar-group open" if (group_open or is_active) else "sidebar-group"
-                with div(cls=group_cls):
-                    a([span("", cls="sidebar-arrow"), page.title], cls=link_classes, href=page_href)
+                expanded = group_open or is_active
+                group_attrs = {"cls": "sidebar-group", "data-page-slug": page.slug}
+                if expanded:
+                    group_attrs["cls"] += " open"
+                    group_attrs["open"] = ""
+                with details(**group_attrs):
+                    with summary(cls="sidebar-parent" + (" active" if is_active else "")):
+                        span("", cls="sidebar-arrow", aria_hidden="true")
+                        a(page.title, cls="nav-link", **link_attrs)
                     with div(cls="sidebar-children"):
                         # Children are not top-level, so they won't be treated as index.html
                         self._render_sidebar(page.children, prefix, current_slug, viewing_from_index, is_top_level=False)
             else:
-                a(page.title, cls="nav-link", href=page_href)
+                a(page.title, cls="nav-link" + (" active" if is_active else ""), **link_attrs)
 
     def _add_head_assets(self, head, rel_prefix, effective_width):
         """Add CSS, JavaScript, and other assets to document head."""
@@ -540,7 +545,7 @@ class Dashboard:
             f'<script src="{rel_prefix}assets/vendor/mermaid/mermaid.min.js" '
             'onerror="var s=document.createElement(\'script\');'
             's.src=\'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js\';'
-            's.onload=function(){{mermaid.initialize({{startOnLoad:true,theme:\'default\'}});}};'
+            's.onload=function(){mermaid.initialize({startOnLoad:true,theme:\'default\'});};'
             'document.head.appendChild(s);"></script>'
         ))
         head.add(raw_util(
@@ -563,13 +568,13 @@ class Dashboard:
 
         with doc:
             with div(id="sidebar"):
-                a(self.title, href=f"{rel_prefix}index.html", cls="sidebar-title")
-                # When on index.html (rel_prefix=""), other pages are in pages/ directory
-                # When on pages/*.html (rel_prefix="../"), other pages are in same directory (no prefix needed)
-                viewing_from_index = (rel_prefix == "")
-                sidebar_prefix = "pages/" if viewing_from_index else ""
-                self._render_sidebar(self.pages, prefix=sidebar_prefix, current_slug=page.slug, 
-                                   viewing_from_index=viewing_from_index)
+                with nav(id="sidebar-scroll", aria_label="Dashboard pages"):
+                    a(self.title, href=f"{rel_prefix}index.html", cls="sidebar-title")
+                    # Non-index pages share a directory; only the index links through pages/.
+                    viewing_from_index = (rel_prefix == "")
+                    sidebar_prefix = "pages/" if viewing_from_index else ""
+                    self._render_sidebar(self.pages, prefix=sidebar_prefix, current_slug=page.slug,
+                                         viewing_from_index=viewing_from_index)
                 with div(id="sidebar-footer"):
                     a("Produced by staticdash", href="https://github.com/staticdash/staticdash", target="_blank", rel="noopener noreferrer")
             with div(id="content"):
@@ -597,27 +602,18 @@ class Dashboard:
         output_dir = os.path.abspath(output_dir)
         pages_dir = os.path.join(output_dir, "pages")
         downloads_dir = os.path.join(output_dir, "downloads")
-        assets_src = os.path.join(os.path.dirname(__file__), "assets")
-        assets_dst = os.path.join(output_dir, "assets")
 
         os.makedirs(pages_dir, exist_ok=True)
         os.makedirs(downloads_dir, exist_ok=True)
-        shutil.copytree(assets_src, assets_dst, dirs_exist_ok=True)
+        _copy_publish_assets(output_dir)
 
-        def write_page(page, is_first=False):
-            # First page goes to index.html, others go to pages/ directory
-            if is_first:
-                self._write_page_html(page, output_dir, pages_dir, downloads_dir, rel_prefix="")
-            else:
+        for page, relative_prefix in _iter_publish_pages(self.pages):
+            if relative_prefix:
                 self._write_page_html(page, output_dir, pages_dir, downloads_dir)
-            
-            # Recursively write children
-            for child in getattr(page, "children", []):
-                write_page(child, is_first=False)
-
-        # Write all pages
-        for i, page in enumerate(self.pages):
-            write_page(page, is_first=(i == 0))
+            else:
+                self._write_page_html(
+                    page, output_dir, pages_dir, downloads_dir, rel_prefix=""
+                )
 
 
 class Directory:
@@ -726,10 +722,7 @@ class Directory:
         output_dir = os.path.abspath(output_dir)
         os.makedirs(output_dir, exist_ok=True)
         
-        # Copy assets to root
-        assets_src = os.path.join(os.path.dirname(__file__), "assets")
-        assets_dst = os.path.join(output_dir, "assets")
-        shutil.copytree(assets_src, assets_dst, dirs_exist_ok=True)
+        _copy_publish_assets(output_dir)
         
         # Publish each dashboard independently (no modifications)
         for slug, dashboard in self.dashboards:
