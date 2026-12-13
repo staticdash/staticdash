@@ -7,30 +7,17 @@
     <link href="../assets/vendor/prism/prism-tomorrow.min.css" rel="stylesheet">
     <script src="../assets/vendor/prism/prism.min.js"></script>
     <script src="../assets/vendor/prism/components/prism-python.min.js"></script>
-    <script src="../assets/vendor/prism/components/prism-javascript.min.js"></script><script src="../assets/vendor/plotly/plotly.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.plot.ly/plotly-2.32.0.min.js';document.head.appendChild(s);"></script><script src="../assets/vendor/mermaid/mermaid.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';s.onload=function(){{mermaid.initialize({{startOnLoad:true,theme:'default'}});}};document.head.appendChild(s);"></script><script>if(typeof mermaid!=="undefined"){mermaid.initialize({ startOnLoad: true, theme: "default" });}</script><style>:root{--sidebar-width:240px;--content-padding-x:20px;}</style><style>.content-inner { max-width: 900px !important; }</style>
+    <script src="../assets/vendor/prism/components/prism-javascript.min.js"></script><script src="../assets/vendor/plotly/plotly.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.plot.ly/plotly-2.32.0.min.js';document.head.appendChild(s);"></script><script src="../assets/vendor/mermaid/mermaid.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';s.onload=function(){mermaid.initialize({startOnLoad:true,theme:'default'});};document.head.appendChild(s);"></script><script>if(typeof mermaid!=="undefined"){mermaid.initialize({ startOnLoad: true, theme: "default" });}</script><style>:root{--sidebar-width:240px;--content-padding-x:20px;}</style><style>.content-inner { max-width: 900px !important; }</style>
   </head>
   <body>
     <div id="sidebar">
-      <a class="sidebar-title" href="../index.html">Staticdash Tutorial</a>
-      <a class="nav-link" href="../index.html">Introduction</a>
-      <a class="nav-link" href="add-pages.html">Adding Pages</a>
-      <a class="nav-link" href="headers.html">Headers &amp; Text with Markdown</a>
-      <a class="nav-link" href="plots.html">Plotly and Matplotlib Figures</a>
-      <a class="nav-link" href="tables.html">Tables</a>
-      <div class="sidebar-group open">
-        <a class="nav-link sidebar-parent active" href="main.html">
-          <span class="sidebar-arrow"></span>Main Page
-        </a>
-        <div class="sidebar-children">
-          <a class="nav-link" href="sub1.html">Subpage 1</a>
-          <a class="nav-link" href="sub2.html">Subpage 2</a>
-        </div>
-      </div>
-      <a class="nav-link" href="math.html">MathJax &amp; Math Expressions</a>
-      <a class="nav-link" href="diagrams.html">Mermaid Diagrams</a>
-      <div id="sidebar-footer">
-        <a href="https://github.com/staticdash/staticdash" rel="noopener noreferrer" target="_blank">Produced by staticdash</a>
-      </div>
+      <nav aria-label="Dashboard pages" id="sidebar-scroll"><a class="sidebar-title" href="../index.html">Staticdash Tutorial</a><a class="nav-link" href="../index.html">Introduction</a><a class="nav-link" href="add-pages.html">Adding Pages</a><a class="nav-link" href="headers.html">Headers &amp; Text with Markdown</a><a class="nav-link" href="plots.html">Plotly and Matplotlib Figures</a><a class="nav-link" href="tables.html">Tables</a>
+        <details class="sidebar-group open" data-page-slug="main" open="">
+          <summary class="sidebar-parent active"><span aria-hidden="true" class="sidebar-arrow"></span><a aria-current="page" class="nav-link" href="main.html">Main Page</a></summary>
+          <div class="sidebar-children"><a class="nav-link" href="sub1.html">Subpage 1</a><a class="nav-link" href="sub2.html">Subpage 2</a></div>
+        </details><a class="nav-link" href="math.html">MathJax &amp; Math Expressions</a><a class="nav-link" href="diagrams.html">Mermaid Diagrams</a>
+      </nav>
+      <div id="sidebar-footer"><a href="https://github.com/staticdash/staticdash" rel="noopener noreferrer" target="_blank">Produced by staticdash</a></div>
     </div>
     <div id="content">
       <div class="content-inner">
