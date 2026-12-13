@@ -501,8 +501,9 @@ class Dashboard:
                 with details(**group_attrs):
                     with summary(cls="sidebar-parent" + (" active" if is_active else "")):
                         span("", cls="sidebar-arrow", aria_hidden="true")
-                        a(page.title, cls="nav-link", **link_attrs)
+                        span(page.title, cls="sidebar-parent-label")
                     with div(cls="sidebar-children"):
+                        a(f"Open {page.title}", cls="nav-link sidebar-page-link", **link_attrs)
                         # Children are not top-level, so they won't be treated as index.html
                         self._render_sidebar(page.children, prefix, current_slug, viewing_from_index, is_top_level=False)
             else:
@@ -575,8 +576,8 @@ class Dashboard:
                     sidebar_prefix = "pages/" if viewing_from_index else ""
                     self._render_sidebar(self.pages, prefix=sidebar_prefix, current_slug=page.slug,
                                          viewing_from_index=viewing_from_index)
-                with div(id="sidebar-footer"):
-                    a("Produced by staticdash", href="https://github.com/staticdash/staticdash", target="_blank", rel="noopener noreferrer")
+                    with div(id="sidebar-attribution"):
+                        a("Produced by staticdash", href="https://github.com/staticdash/staticdash", target="_blank", rel="noopener noreferrer")
             with div(id="content"):
                 with div(cls="content-inner"):
                     for el in page.render(

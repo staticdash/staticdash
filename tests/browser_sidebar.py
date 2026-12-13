@@ -34,11 +34,13 @@ def check_sidebar(browser, url, width):
     page.goto(url + "index.html")
     first = page.locator('details[data-page-slug="group"]')
     second = page.locator('details[data-page-slug="nested"]')
-    group_arrow = first.locator(":scope > summary > .sidebar-arrow")
-    nested_arrow = second.locator(":scope > summary > .sidebar-arrow")
+    group_arrow = first.locator(":scope > summary")
+    nested_arrow = second.locator(":scope > summary")
     child = page.get_by_role("link", name="Deep child page")
     expect(child).to_be_hidden()
-    group_arrow.click()
+    before_url = page.url
+    group_arrow.get_by_text("Group landing page", exact=True).click()
+    assert page.url == before_url, "tapping a group title navigated away"
     nested_arrow.click()
     expect(child).to_be_visible()
     # Repeated nested and parent expansion should not strand the current group.
@@ -61,14 +63,17 @@ def check_sidebar(browser, url, width):
     expect(child).to_be_hidden()
     group_arrow.click()
     expect(child).to_be_visible()
-    first.locator(":scope > summary a").click()
+    page.get_by_role("link", name="Open Group landing page").click()
     expect(page.locator("#content")).to_contain_text("Parent content remains a real page.")
     nav = page.locator("#sidebar-scroll")
-    footer = page.locator("#sidebar-footer").bounding_box()
+    footer = nav.locator("#sidebar-attribution")
+    before = footer.bounding_box()
     nav.evaluate("(el) => { el.scrollTop = el.scrollHeight; }")
     end = page.get_by_role("link", name="Appendix 27").bounding_box()
-    assert end["y"] + end["height"] <= footer["y"], "last link overlaps the attribution"
-    assert page.locator("#sidebar-footer").bounding_box() == footer, "attribution moved when nav scrolled"
+    after = footer.bounding_box()
+    assert end["y"] + end["height"] <= after["y"], "last link overlaps the attribution"
+    assert after["y"] < before["y"], "attribution should scroll with the list"
+    assert after["y"] + after["height"] <= nav.bounding_box()["y"] + nav.bounding_box()["height"]
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     assert not errors, errors
     page.close()
@@ -89,8 +94,8 @@ def main():
                         # The native disclosure still works if the consumer disables JS.
                         offline = browser.new_page(java_script_enabled=False)
                         offline.goto(Path(out, "index.html").as_uri())
-                        offline.locator('details[data-page-slug="group"] > summary > .sidebar-arrow').click()
-                        expect(offline.get_by_role("link", name="Nested section")).to_be_visible()
+                        offline.locator('details[data-page-slug="group"] > summary').click()
+                        expect(offline.get_by_text("Nested section", exact=True)).to_be_visible()
                         browser.close()
             finally:
                 server.shutdown()
